@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using Airi.Web;
 
 namespace Airi.Domain;
 
@@ -69,7 +71,7 @@ public static class GalleryQueryEngine
         foreach (var item in snapshot.Entries)
         {
             token.ThrowIfCancellationRequested();
-            var incomplete = !item.IsTrash && IsIncomplete(item.Entry.Meta);
+            var incomplete = !item.IsTrash && IsIncomplete(item.Entry);
             if (!item.IsTrash)
             {
                 normalCount++;
@@ -124,10 +126,19 @@ public static class GalleryQueryEngine
             trashIds.Count, attentionIds.Count);
     }
 
-    public static bool IsIncomplete(VideoMeta meta) => string.IsNullOrWhiteSpace(meta.Title) || meta.Date is null ||
-        meta.Actors.Count == 0 || string.IsNullOrWhiteSpace(meta.Thumbnail) ||
-        meta.Thumbnail.EndsWith("noimage.jpg", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(meta.Description) ||
-        string.IsNullOrWhiteSpace(meta.Studio) || meta.Genres.Count == 0;
+    private static bool IsIncomplete(VideoEntry entry)
+    {
+        var meta = entry.Meta;
+        var title = meta.Title?.Trim();
+        var productCode = entry.ProductCode?.Trim();
+        return string.IsNullOrEmpty(title) ||
+            !meta.Actors.Any(actor => !string.IsNullOrWhiteSpace(actor)) ||
+            string.IsNullOrWhiteSpace(meta.Thumbnail) ||
+            string.Equals(Path.GetFileName(meta.Thumbnail.Trim()), "noimage.jpg", StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrEmpty(productCode) &&
+                (string.Equals(title, productCode, StringComparison.OrdinalIgnoreCase) ||
+                    new MetadataProductCode(productCode, false).Matches(title)));
+    }
 
     private static IEnumerable<GalleryFacetValue> Values(VideoMeta meta, GalleryFacet facet)
     {
@@ -145,7 +156,9 @@ public static class GalleryQueryEngine
     private static bool Search(VideoEntry entry, string search)
     {
         var meta = entry.Meta;
-        return search.Length == 0 || (search == "미지정" && (IsIncomplete(meta) || meta.Tags.Count == 0)) ||
+        return search.Length == 0 || (search == "미지정" &&
+            (IsIncomplete(entry) || meta.Date is null || string.IsNullOrWhiteSpace(meta.Description) ||
+                string.IsNullOrWhiteSpace(meta.Studio) || meta.Genres.Count == 0 || meta.Tags.Count == 0)) ||
             new[] { entry.ProductCode, meta.Title, meta.Korean?.Title, meta.Studio }
                 .Concat(meta.Actors).Concat(meta.ActorNames.Select(actor => actor.KoreanName))
                 .Concat(meta.Tags).Concat(meta.Korean?.Tags?.Values ?? Array.Empty<string>())

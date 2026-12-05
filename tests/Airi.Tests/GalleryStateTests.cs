@@ -41,6 +41,33 @@ public sealed class GalleryStateTests
     private static LibrarySnapshot Snapshot(params VideoEntry[] entries) => new(entries.Select(entry =>
         new GalleryEntrySnapshot(entry, VideoPresenceState.Available, false, false)).ToArray());
 
+    [Theory]
+    [InlineData("실제 작품명", "cover.jpg", "배우", false)]
+    [InlineData("ARAN-117이 들어간 작품명", "cover.jpg", "배우", false)]
+    [InlineData("Room 101", "cover.jpg", "배우", false)]
+    [InlineData(" ", "cover.jpg", "배우", true)]
+    [InlineData("aran-117", "cover.jpg", "배우", true)]
+    [InlineData(" aran_117 ", "cover.jpg", "배우", true)]
+    [InlineData("실제 작품명", "", "배우", true)]
+    [InlineData("실제 작품명", "images/NOIMAGE.JPG", "배우", true)]
+    [InlineData("실제 작품명", "images/custom-noimage.jpg", "배우", false)]
+    [InlineData("실제 작품명", "cover.jpg", null, true)]
+    [InlineData("실제 작품명", "cover.jpg", " ", true)]
+    public void Query_IncompleteChecksActualTitleThumbnailAndActors(
+        string title, string thumbnail, string? actor, bool incomplete)
+    {
+        var entry = new VideoEntry("./ARAN-117.mp4",
+            new VideoMeta(title, null, actor is null ? [] : [actor], thumbnail, ["태그"], ""))
+        { ProductCode = "ARAN-117" };
+        var snapshot = Snapshot(entry);
+
+        var result = GalleryQueryEngine.Evaluate(snapshot, Query(view: GalleryView.Incomplete));
+
+        Assert.Equal(incomplete ? [entry.Id] : Array.Empty<Guid>(), result.Ids);
+        Assert.Equal(incomplete ? 1 : 0, result.IncompleteCount);
+        Assert.Equal(entry.Id, Assert.Single(GalleryQueryEngine.Evaluate(snapshot, Query("미지정")).Ids));
+    }
+
     [Fact]
     public void Query_CombinesWithinFacetOrBetweenFacetsAndAndExcludesOwnFacetFromCounts()
     {

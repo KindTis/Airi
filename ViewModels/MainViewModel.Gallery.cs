@@ -204,7 +204,7 @@ public partial class MainViewModel
             var entry = canonical.GetValueOrDefault(item.Id) ?? new VideoEntry(item.LibraryPath,
                 new VideoMeta(item.Title, item.ReleaseDate, item.Actors.ToArray(), item.ThumbnailPath, item.Tags.ToArray(), item.Description)
                 { Studio = item.Studio, Genres = item.Genres.ToArray(), RawDate = item.RawDate }, item.SizeBytes,
-                item.LastModifiedUtc, item.CreatedUtc) { Id = item.Id, Revision = item.Revision };
+                item.LastModifiedUtc, item.CreatedUtc) { Id = item.Id, Revision = item.Revision, ProductCode = item.ProductCode };
             var operation = operations.GetValueOrDefault(item.Id);
             var trash = operation?.State is LibraryOperationState.Pending or LibraryOperationState.Trashed or
                 LibraryOperationState.RestorePending or LibraryOperationState.Uncertain or LibraryOperationState.RepairRequired;
