@@ -197,6 +197,11 @@ public partial class MainWindow
     {
         if (IsGallerySelectionMode || ViewModel.IsEditing || _galleryCardMenu?.IsOpen == true) return;
         ViewModel.SelectedVideo = item;
+        if (VideoList.IsKeyboardFocusWithin)
+        {
+            ++_galleryFocusGeneration;
+            if (!anchor.IsKeyboardFocusWithin) TryFocusGalleryCardWithoutPopup(item, anchor);
+        }
         _tooltipLeft = false;
         _tooltipPointer = pointer;
         _galleryPopup?.Hover(item, anchor);

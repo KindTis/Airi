@@ -468,6 +468,90 @@ public sealed class MainWindowThumbnailRealizationTests
     });
 
     [Fact]
+    public Task HoverAfterEditorEscape_MovesSelectionAndFocusAndF1OpensHoveredCard() => RunWithGalleryCards(async (window, first, second) =>
+    {
+        var firstVideo = Assert.IsType<VideoItem>(first.DataContext);
+        var secondVideo = Assert.IsType<VideoItem>(second.DataContext);
+        var viewModel = window.ViewModel;
+        var editor = window.GalleryEditorWindowForTests;
+        WpfTestHost.ConfigureOffscreen(editor);
+
+        RaiseGalleryHover(first);
+        RaisePreviewKey(window, Key.F1);
+        await viewModel.GalleryActionTask;
+        Assert.True(editor.IsVisible);
+        Assert.Equal(firstVideo.Id, Assert.Single(viewModel.EditorDraft!.Targets).Id);
+
+        RaisePreviewKey(editor, Key.Escape);
+        await window.GalleryFocusRestoreTask;
+        Assert.False(editor.IsVisible);
+        Assert.Same(first, Keyboard.FocusedElement);
+
+        RaiseGalleryHover(second);
+        Assert.Same(secondVideo, viewModel.SelectedVideo);
+        var focusedCard = Keyboard.FocusedElement;
+        Assert.False(firstVideo.IsActive);
+        Assert.True(secondVideo.IsActive);
+
+        RaisePreviewKey(window, Key.F1);
+        await viewModel.GalleryActionTask;
+        Assert.Equal(secondVideo.Id, Assert.Single(viewModel.EditorDraft!.Targets).Id);
+        Assert.Same(second, focusedCard);
+    });
+
+    [Fact]
+    public Task HoverWhileSearchHasKeyboardFocus_SelectsCardAndKeepsSearchFocus() => RunWithGalleryCards((window, _, second) =>
+    {
+        var search = window.SearchTextBox;
+        search.Focus();
+        Assert.Same(search, Keyboard.FocusedElement);
+
+        RaiseGalleryHover(second);
+
+        Assert.Same(second.DataContext, window.ViewModel.SelectedVideo);
+        Assert.Same(search, Keyboard.FocusedElement);
+        return Task.CompletedTask;
+    });
+
+    private static Task RunWithGalleryCards(Func<MainWindow, ListBoxItem, ListBoxItem, Task> test) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new VideoDeletionFixture();
+        using var viewModel = await fixture.CreateAsync();
+        var window = new MainWindow(viewModel);
+        try
+        {
+            WpfTestHost.Show(window);
+            await window.InitializationTask;
+            window.UpdateLayout();
+            var generator = window.GetVideoListForTests().ItemContainerGenerator;
+            await WaitUntilAsync(() => generator.ContainerFromIndex(1) is ListBoxItem, TimeSpan.FromSeconds(5));
+            await test(window, Assert.IsType<ListBoxItem>(generator.ContainerFromIndex(0)),
+                Assert.IsType<ListBoxItem>(generator.ContainerFromIndex(1)));
+        }
+        finally
+        {
+            viewModel.CancelEditCommand.Execute(null);
+            window.Close();
+        }
+    });
+
+    private static void RaiseGalleryHover(ListBoxItem card) => card.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+    {
+        RoutedEvent = Mouse.MouseEnterEvent,
+    });
+
+    private static void RaisePreviewKey(Window window, Key key)
+    {
+        var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(window));
+        var input = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        };
+        window.RaiseEvent(input);
+        Assert.True(input.Handled);
+    }
+
+    [Fact]
     public Task CompactGallery_SearchBringIntoViewReturnsHeaderFromBottom() => Run(async fixture =>
     {
         await fixture.RealizeAsync(fixture.A); SetClientSize(fixture.Window, 415, 880);

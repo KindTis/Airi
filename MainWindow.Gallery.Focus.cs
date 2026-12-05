@@ -49,10 +49,15 @@ public partial class MainWindow
         if (generation != _galleryFocusGeneration || _previewShutdownStarted || !VideoList.Items.Contains(target)) return;
         if (VideoList.ItemContainerGenerator.ContainerFromItem(target) is ListBoxItem container && container.DataContext is VideoItem current && current.Id == target.Id)
         {
-            _galleryPopup?.SuppressNextFocus(target.Id);
-            try { if (!container.Focus()) VideoList.Focus(); }
-            finally { _galleryPopup?.ClearFocusSuppression(); }
+            if (!TryFocusGalleryCardWithoutPopup(target, container)) VideoList.Focus();
         }
         else VideoList.Focus();
+    }
+
+    private bool TryFocusGalleryCardWithoutPopup(VideoItem item, ListBoxItem container)
+    {
+        _galleryPopup?.SuppressNextFocus(item.Id);
+        try { return container.Focus(); }
+        finally { _galleryPopup?.ClearFocusSuppression(); }
     }
 }
